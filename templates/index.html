@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Analyzer - Professional Resume Analysis Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+        .skill-tag {
+            transition: all 0.3s ease;
+        }
+        .skill-tag:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        .score-circle {
+            transition: all 0.5s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            transition: all 0.3s ease;
+        }
+        .upload-area:hover {
+            border-color: #667eea;
+            background-color: #f7fafc;
+        }
+        .upload-area.dragover {
+            border-color: #667eea;
+            background-color: #edf2f7;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-file-alt text-3xl"></i>
+                    <div>
+                        <h1 class="text-2xl font-bold">Resume Analyzer</h1>
+                        <p class="text-purple-100 text-sm">Professional Resume Analysis Tool</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button onclick="resetAnalysis()" class="bg-white text-purple-600 px-4 py-2 rounded-lg hover:bg-purple-50 transition">
+                        <i class="fas fa-redo mr-2"></i>Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Upload Section -->
+        <div id="uploadSection" class="mb-8 fade-in">
+            <div class="bg-white rounded-xl card-shadow p-8">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">
+                    <i class="fas fa-upload mr-2 text-purple-600"></i>
+                    Upload Your Resume
+                </h2>
+                
+                <!-- File Upload -->
+                <div class="mb-6">
+                    <div id="uploadArea" class="upload-area rounded-lg p-8 text-center cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600 mb-2">Drag and drop your resume here or click to browse</p>
+                        <p class="text-sm text-gray-500">Supported formats: PDF, DOCX (Max size: 16MB)</p>
+                        <input type="file" id="fileInput" accept=".pdf,.docx" class="hidden">
+                    </div>
+                    <div id="fileInfo" class="mt-4 hidden">
+                        <div class="flex items-center justify-between bg-purple-50 p-3 rounded-lg">
+                            <div class="flex items-center">
+                                <i class="fas fa-file text-purple-600 mr-2"></i>
+                                <span id="fileName" class="text-gray-700"></span>
+                            </div>
+                            <button onclick="removeFile()" class="text-red-500 hover:text-red-700">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Text Input Alternative -->
+                <div class="text-center mb-6">
+                    <p class="text-gray-600 mb-2">Or paste your resume text directly:</p>
+                    <button onclick="toggleTextInput()" class="bg-purple-100 text-purple-700 px-4 py-2 rounded-lg hover:bg-purple-200 transition">
+                        <i class="fas fa-keyboard mr-2"></i>Text Input
+                    </button>
+                </div>
+
+                <!-- Text Input Area -->
+                <div id="textInputArea" class="hidden">
+                    <textarea id="resumeText" rows="8" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" placeholder="Paste your resume text here..."></textarea>
+                    <div class="mt-4 text-center">
+                        <button onclick="analyzeText()" class="bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition">
+                            <i class="fas fa-search mr-2"></i>Analyze Text
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Analyze Button -->
+                <div id="analyzeButton" class="text-center hidden">
+                    <button onclick="analyzeFile()" class="bg-purple-600 text-white px-8 py-3 rounded-lg hover:bg-purple-700 transition text-lg font-semibold">
+                        <i class="fas fa-magic mr-2"></i>Analyze Resume
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Section -->
+        <div id="loadingSection" class="hidden">
+            <div class="bg-white rounded-xl card-shadow p-8 text-center">
+                <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                <p class="text-gray-600">Analyzing your resume...</p>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden">
+            <!-- Score Overview -->
+            <div class="bg-white rounded-xl card-shadow p-8 mb-6 fade-in">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                    <i class="fas fa-chart-line mr-2 text-purple-600"></i>
+                    Analysis Results
+                </h2>
+                
+                <div class="grid md:grid-cols-3 gap-6 mb-8">
+                    <!-- Overall Score -->
+                    <div class="text-center">
+                        <div class="relative inline-block">
+                            <canvas id="scoreChart" width="200" height="200"></canvas>
+                            <div class="absolute inset-0 flex items-center justify-center">
+                                <div class="text-center">
+                                    <div id="scoreValue" class="text-3xl font-bold text-purple-600">0</div>
+                                    <div class="text-sm text-gray-600">Score</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Stats -->
+                    <div class="md:col-span-2">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-purple-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <i class="fas fa-file-word text-purple-600 mr-3"></i>
+                                    <div>
+                                        <div id="wordCount" class="text-2xl font-bold text-gray-800">0</div>
+                                        <div class="text-sm text-gray-600">Words</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-blue-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <i class="fas fa-code text-blue-600 mr-3"></i>
+                                    <div>
+                                        <div id="techSkillsCount" class="text-2xl font-bold text-gray-800">0</div>
+                                        <div class="text-sm text-gray-600">Technical Skills</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-green-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <i class="fas fa-users text-green-600 mr-3"></i>
+                                    <div>
+                                        <div id="softSkillsCount" class="text-2xl font-bold text-gray-800">0</div>
+                                        <div class="text-sm text-gray-600">Soft Skills</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-yellow-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <i class="fas fa-lightbulb text-yellow-600 mr-3"></i>
+                                    <div>
+                                        <div id="recommendationsCount" class="text-2xl font-bold text-gray-800">0</div>
+                                        <div class="text-sm text-gray-600">Recommendations</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contact Information -->
+            <div class="bg-white rounded-xl card-shadow p-8 mb-6 fade-in">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="fas fa-address-card mr-2 text-purple-600"></i>
+                    Contact Information
+                </h3>
+                <div id="contactInfo" class="grid md:grid-cols-2 gap-4">
+                    <!-- Contact info will be populated here -->
+                </div>
+            </div>
+
+            <!-- Skills Section -->
+            <div class="bg-white rounded-xl card-shadow p-8 mb-6 fade-in">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="fas fa-tools mr-2 text-purple-600"></i>
+                    Skills Analysis
+                </h3>
+                
+                <!-- Technical Skills -->
+                <div class="mb-6">
+                    <h4 class="text-lg font-semibold text-gray-700 mb-3">Technical Skills</h4>
+                    <div id="technicalSkills" class="flex flex-wrap gap-2">
+                        <!-- Skills will be populated here -->
+                    </div>
+                </div>
+                
+                <!-- Soft Skills -->
+                <div>
+                    <h4 class="text-lg font-semibold text-gray-700 mb-3">Soft Skills</h4>
+                    <div id="softSkills" class="flex flex-wrap gap-2">
+                        <!-- Skills will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Experience & Education -->
+            <div class="grid md:grid-cols-2 gap-6 mb-6">
+                <!-- Experience -->
+                <div class="bg-white rounded-xl card-shadow p-8 fade-in">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-briefcase mr-2 text-purple-600"></i>
+                        Experience
+                    </h3>
+                    <div id="experience">
+                        <!-- Experience will be populated here -->
+                    </div>
+                </div>
+                
+                <!-- Education -->
+                <div class="bg-white rounded-xl card-shadow p-8 fade-in">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-graduation-cap mr-2 text-purple-600"></i>
+                        Education
+                    </h3>
+                    <div id="education">
+                        <!-- Education will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="bg-white rounded-xl card-shadow p-8 fade-in">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="fas fa-lightbulb mr-2 text-yellow-500"></i>
+                    Recommendations for Improvement
+                </h3>
+                <div id="recommendations" class="space-y-3">
+                    <!-- Recommendations will be populated here -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-gray-400">© 2024 Resume Analyzer. Professional resume analysis tool.</p>
+        </div>
+    </footer>
+
+    <script>
+        let selectedFile = null;
+        let analysisData = null;
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            setupUploadArea();
+        });
+
+        function setupUploadArea() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            uploadArea.addEventListener('click', () => fileInput.click());
+            
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFileSelect(files[0]);
+                }
+            });
+
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileSelect(e.target.files[0]);
+                }
+            });
+        }
+
+        function handleFileSelect(file) {
+            // Validate file type
+            const validTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+            if (!validTypes.includes(file.type)) {
+                alert('Please upload a PDF or DOCX file');
+                return;
+            }
+
+            // Validate file size (16MB)
+            if (file.size > 16 * 1024 * 1024) {
+                alert('File size must be less than 16MB');
+                return;
+            }
+
+            selectedFile = file;
+            displayFileInfo(file);
+        }
+
+        function displayFileInfo(file) {
+            const fileInfo = document.getElementById('fileInfo');
+            const fileName = document.getElementById('fileName');
+            const analyzeButton = document.getElementById('analyzeButton');
+
+            fileName.textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+            fileInfo.classList.remove('hidden');
+            analyzeButton.classList.remove('hidden');
+        }
+
+        function removeFile() {
+            selectedFile = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('fileInfo').classList.add('hidden');
+            document.getElementById('analyzeButton').classList.add('hidden');
+        }
+
+        function toggleTextInput() {
+            const textInputArea = document.getElementById('textInputArea');
+            textInputArea.classList.toggle('hidden');
+        }
+
+        function analyzeFile() {
+            if (!selectedFile) {
+                alert('Please select a file first');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            showLoading();
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                } else {
+                    displayResults(data);
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                alert('Error analyzing resume: ' + error.message);
+            });
+        }
+
+        function analyzeText() {
+            const resumeText = document.getElementById('resumeText').value.trim();
+            
+            if (!resumeText) {
+                alert('Please enter some resume text');
+                return;
+            }
+
+            showLoading();
+
+            fetch('/analyze_text', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: resumeText })
+            })
+            .then(response => response.json())
+            .then(data => {
+                hideLoading();
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                } else {
+                    displayResults(data);
+                }
+            })
+            .catch(error => {
+                hideLoading();
+                alert('Error analyzing text: ' + error.message);
+            });
+        }
+
+        function showLoading() {
+            document.getElementById('uploadSection').classList.add('hidden');
+            document.getElementById('loadingSection').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingSection').classList.add('hidden');
+        }
+
+        function displayResults(data) {
+            analysisData = data;
+            
+            // Update stats
+            document.getElementById('scoreValue').textContent = data.completeness_score;
+            document.getElementById('wordCount').textContent = data.word_count;
+            document.getElementById('techSkillsCount').textContent = data.skills.technical_skills.length;
+            document.getElementById('softSkillsCount').textContent = data.skills.soft_skills.length;
+            document.getElementById('recommendationsCount').textContent = data.recommendations.length;
+
+            // Draw score chart
+            drawScoreChart(data.completeness_score);
+
+            // Display contact info
+            displayContactInfo(data.contact_info);
+
+            // Display skills
+            displaySkills(data.skills);
+
+            // Display experience
+            displayExperience(data.experience);
+
+            // Display education
+            displayEducation(data.education);
+
+            // Display recommendations
+            displayRecommendations(data.recommendations);
+
+            // Show results section
+            document.getElementById('resultsSection').classList.remove('hidden');
+        }
+
+        function drawScoreChart(score) {
+            const ctx = document.getElementById('scoreChart').getContext('2d');
+            
+            // Determine color based on score
+            let color;
+            if (score >= 80) {
+                color = '#10b981'; // green
+            } else if (score >= 60) {
+                color = '#f59e0b'; // yellow
+            } else {
+                color = '#ef4444'; // red
+            }
+
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    datasets: [{
+                        data: [score, 100 - score],
+                        backgroundColor: [color, '#e5e7eb'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: false,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            enabled: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function displayContactInfo(contactInfo) {
+            const container = document.getElementById('contactInfo');
+            container.innerHTML = '';
+
+            const contactFields = [
+                { icon: 'envelope', key: 'email', label: 'Email' },
+                { icon: 'phone', key: 'phone', label: 'Phone' },
+                { icon: 'linkedin', key: 'linkedin', label: 'LinkedIn' },
+                { icon: 'github', key: 'github', label: 'GitHub' }
+            ];
+
+            contactFields.forEach(field => {
+                if (contactInfo[field.key]) {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-center space-x-3 p-3 bg-gray-50 rounded-lg';
+                    div.innerHTML = `
+                        <i class="fas fa-${field.icon} text-purple-600"></i>
+                        <div>
+                            <div class="text-sm text-gray-600">${field.label}</div>
+                            <div class="text-gray-800">${contactInfo[field.key]}</div>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                }
+            });
+
+            if (container.innerHTML === '') {
+                container.innerHTML = '<p class="text-gray-500">No contact information found</p>';
+            }
+        }
+
+        function displaySkills(skills) {
+            const techContainer = document.getElementById('technicalSkills');
+            const softContainer = document.getElementById('softSkills');
+
+            // Display technical skills
+            techContainer.innerHTML = '';
+            skills.technical_skills.forEach(skill => {
+                const span = document.createElement('span');
+                span.className = 'skill-tag px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm font-medium';
+                span.textContent = skill;
+                techContainer.appendChild(span);
+            });
+
+            if (skills.technical_skills.length === 0) {
+                techContainer.innerHTML = '<p class="text-gray-500">No technical skills found</p>';
+            }
+
+            // Display soft skills
+            softContainer.innerHTML = '';
+            skills.soft_skills.forEach(skill => {
+                const span = document.createElement('span');
+                span.className = 'skill-tag px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium';
+                span.textContent = skill;
+                softContainer.appendChild(span);
+            });
+
+            if (skills.soft_skills.length === 0) {
+                softContainer.innerHTML = '<p class="text-gray-500">No soft skills found</p>';
+            }
+        }
+
+        function displayExperience(experience) {
+            const container = document.getElementById('experience');
+            container.innerHTML = '';
+
+            if (experience && experience.length > 0) {
+                experience.forEach(exp => {
+                    const div = document.createElement('div');
+                    div.className = 'p-3 bg-gray-50 rounded-lg';
+                    div.innerHTML = `
+                        <div class="flex items-center">
+                            <i class="fas fa-briefcase text-purple-600 mr-2"></i>
+                            <span class="text-gray-800">${exp}</span>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+            } else {
+                container.innerHTML = '<p class="text-gray-500">No experience information found</p>';
+            }
+        }
+
+        function displayEducation(education) {
+            const container = document.getElementById('education');
+            container.innerHTML = '';
+
+            if (education && education.length > 0) {
+                education.forEach(edu => {
+                    const div = document.createElement('div');
+                    div.className = 'p-3 bg-gray-50 rounded-lg';
+                    div.innerHTML = `
+                        <div class="flex items-center">
+                            <i class="fas fa-graduation-cap text-purple-600 mr-2"></i>
+                            <span class="text-gray-800">${edu}</span>
+                        </div>
+                    `;
+                    container.appendChild(div);
+                });
+            } else {
+                container.innerHTML = '<p class="text-gray-500">No education information found</p>';
+            }
+        }
+
+        function displayRecommendations(recommendations) {
+            const container = document.getElementById('recommendations');
+            container.innerHTML = '';
+
+            if (recommendations && recommendations.length > 0) {
+                recommendations.forEach(rec => {
+                    const div = document.createElement('div');
+                    div.className = 'flex items-start space-x-3 p-3 bg-yellow-50 rounded-lg';
+                    div.innerHTML = `
+                        <i class="fas fa-lightbulb text-yellow-500 mt-1"></i>
+                        <span class="text-gray-800">${rec}</span>
+                    `;
+                    container.appendChild(div);
+                });
+            } else {
+                container.innerHTML = '<p class="text-gray-500">Great! No recommendations at this time.</p>';
+            }
+        }
+
+        function resetAnalysis() {
+            // Reset file
+            selectedFile = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('fileInfo').classList.add('hidden');
+            document.getElementById('analyzeButton').classList.add('hidden');
+            
+            // Reset text input
+            document.getElementById('resumeText').value = '';
+            document.getElementById('textInputArea').classList.add('hidden');
+            
+            // Hide results and show upload
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('uploadSection').classList.remove('hidden');
+            
+            // Clear analysis data
+            analysisData = null;
+        }
+    </script>
+</body>
+</html>
